@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { google } from "@ai-sdk/google";
 import { generateText } from "ai";
 import { createClient } from "@supabase/supabase-js";
@@ -10,7 +10,7 @@ const ai = new GoogleGenAI({
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!
+  process.env.SUPABASE_SERVICE_KEY!,
 );
 
 interface DocumentMatch {
@@ -18,6 +18,17 @@ interface DocumentMatch {
   content: string;
   metadata: Record<string, unknown>;
   similarity: number;
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    },
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -52,7 +63,7 @@ export async function POST(request: NextRequest) {
       {
         query_embedding: queryEmbedding,
         match_count: 5,
-      }
+      },
     );
 
     if (searchError) {
@@ -82,18 +93,29 @@ Question: ${userQuery}`;
       prompt: systemPrompt,
     });
 
-    return Response.json({
-      response: text,
-      sources: typedMatches ? typedMatches.map((match) => match.metadata) : [],
-      similarityScores: typedMatches
-        ? typedMatches.map((match) => match.similarity)
-        : [],
-    });
+    return new NextResponse(
+      JSON.stringify({
+        response: text,
+        sources: typedMatches
+          ? typedMatches.map((match) => match.metadata)
+          : [],
+        similarityScores: typedMatches
+          ? typedMatches.map((match) => match.similarity)
+          : [],
+      }),
+      {
+        status: 200,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Content-Type": "application/json",
+        },
+      },
+    );
   } catch (error) {
     console.error("Error in chat API:", error);
     return Response.json(
       { error: "Failed to generate response" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
